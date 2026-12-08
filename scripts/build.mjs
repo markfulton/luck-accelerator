@@ -22,7 +22,11 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const DATETIME = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/;
 
 export function slug(s) {
-  return String(s || "").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+  const normalized = String(s || "").toLowerCase().normalize("NFKD")
+    .replace(/[\u0300-\u036f\u064B-\u065F\u0670\u0640]/g, "")
+    .replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x0660))
+    .replace(/&/g, " and ").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "");
+  return Array.from(normalized).slice(0, 60).join("");
 }
 const isUrl = (u) => typeof u === "string" && /^https?:\/\/[^\s]+$/.test(u);
 const int = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi;
@@ -346,6 +350,8 @@ function selftest() {
     } catch (e) { fails.push("build threw: " + e.message + (e.problems ? " " + e.problems.join("; ") : "")); }
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+  if (slug("كِتاب ٢") !== "كتاب-2" || slug("كتاب") === slug("قلم")) fails.push("Arabic find names");
+  if (slug("𠀀".repeat(61)) !== "𠀀".repeat(60)) fails.push("slug length in Unicode code points");
   if (fails.length) { process.stdout.write("build selftest: FAIL\n  " + fails.join("\n  ") + "\n"); process.exit(1); }
   process.stdout.write("build selftest: PASS\n");
 }
